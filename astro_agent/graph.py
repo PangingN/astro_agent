@@ -13,6 +13,7 @@ import os
 
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
+from langchain_core.rate_limiters import InMemoryRateLimiter
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.prebuilt import ToolNode
@@ -54,7 +55,8 @@ def format_sources(records: list[dict]) -> str:
     for r in records:
         if r["kind"] == "query":
             lines.append(f"- **[{r['dataset_id']}]** {r['source']}, table `{r['table']}`, "
-                         f"{r['rows']} rows, retrieved {r['retrieved_at']}  \n"
+                         f"{r['rows']} rows{' (⚠️ hit row limit, may be incomplete)' if r.get('truncated') else ''}, "
+                         f"retrieved {r['retrieved_at']}  \n"
                          f"  ADQL: `{r['adql']}`  \n  [Re-run this query]({r['url']})")
         elif r["kind"] == "analysis":
             code = r["code"].replace("\n", "; ")
@@ -66,11 +68,26 @@ def format_sources(records: list[dict]) -> str:
 
 def build_graph(model: BaseChatModel | None = None, checkpointer=None):
     if model is None:
-        model = init_chat_model(os.getenv("ASTRO_AGENT_MODEL", DEFAULT_MODEL), temperature=0)
+        kwargs = {"temperature": 0}
+        rpm = os.getenv("ASTRO_AGENT_RPM")  # set this to stay under a free tier's requests-per-minute cap
+        if rpm:
+            kwargs["rate_limiter"] = InMemoryRateLimiter(requests_per_second=float(rpm) / 60, max_bucket_size=1)
+        model = init_chat_model(os.getenv("ASTRO_AGENT_MODEL", DEFAULT_MODEL), **kwargs)
     llm = model.bind_tools(TOOLS)
+    # "any" = the model MUST call at least one tool. Used for the first step of every
+    # question so it can't skip the archive and answer from memory.
+    llm_must_use_tool = model.bind_tools(TOOLS, tool_choice="any")
 
     def agent(state: AgentState) -> dict:
-        response = llm.invoke([SystemMessage(SYSTEM_PROMPT), *state["messages"]])
+        used_tool_this_turn = False
+        for msg in reversed(state["messages"]):
+            if isinstance(msg, HumanMessage):
+                break
+            if isinstance(msg, ToolMessage):
+                used_tool_this_turn = True
+                break
+        chosen = llm if used_tool_this_turn else llm_must_use_tool
+        response = chosen.invoke([SystemMessage(SYSTEM_PROMPT), *state["messages"]])
         return {"messages": [response]}
 
     def route(state: AgentState) -> str:
@@ -89,7 +106,8 @@ def build_graph(model: BaseChatModel | None = None, checkpointer=None):
         final = state["messages"][-1]
         answer = _text(final.content)
         if not records:
-            answer += "\n\n_(No archive data was used for this answer.)_"
+            answer += ("\n\n⚠️ _No archive data was used for this answer. "
+                       "Any numbers above are unverified._")
         # Same id => the add_messages reducer replaces the message instead of appending.
         return {"messages": [AIMessage(content=answer + format_sources(records), id=final.id)],
                 "sources": records}

@@ -16,7 +16,7 @@ import requests
 
 TAP_URL = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
 DEFAULT_TABLE = "pscomppars"  # one row per confirmed planet, best-available values
-MAX_ROWS = 5000
+MAX_ROWS = 20000  # pscomppars has ~6-7k rows, so this fetches the whole table if needed
 TIMEOUT_S = 60
 
 # Curated subset of pscomppars columns. Giving the model a fixed list (with units)
@@ -87,6 +87,7 @@ def run_adql(adql: str) -> tuple[str, pd.DataFrame, dict]:
     dataset_id = f"ds{len(_DATASETS) + 1}"
     _DATASETS[dataset_id] = df
     table = re.search(r"\bfrom\s+([\w.]+)", q, re.I)
+    top = re.search(r"\btop\s+(\d+)", q, re.I)
     provenance = {
         "kind": "query",
         "dataset_id": dataset_id,
@@ -95,6 +96,8 @@ def run_adql(adql: str) -> tuple[str, pd.DataFrame, dict]:
         "adql": q,
         "url": f"{TAP_URL}?{urlencode({'query': q, 'format': 'csv'})}",
         "rows": len(df),
+        # If we got exactly TOP n rows back, there were probably more we didn't fetch.
+        "truncated": bool(top) and len(df) >= int(top.group(1)),
         "retrieved_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
     }
     return dataset_id, df, provenance

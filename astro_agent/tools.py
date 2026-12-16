@@ -55,6 +55,9 @@ def query_archive(adql: str) -> tuple[str, dict]:
         return f"Query failed: {e}\nFix the ADQL and try again.", {"kind": "error"}
     preview = df.head(15).to_string(index=False, max_colwidth=40)
     more = f"\n... ({len(df) - 15} more rows)" if len(df) > 15 else ""
+    if prov.get("truncated"):
+        more += (f"\nWARNING: the result hit the row limit ({len(df)} rows), so it is probably incomplete. "
+                 "Say so in your answer, or rewrite the query (aggregate in ADQL, or raise TOP).")
     content = (f"dataset_id={dataset_id} | {len(df)} rows | columns: {', '.join(df.columns)}\n"
                f"{preview}{more}")
     return content, prov

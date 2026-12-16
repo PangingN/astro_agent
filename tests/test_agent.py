@@ -63,7 +63,7 @@ def test_query_then_analysis_produces_deterministic_sources(mock_archive):
     assert "187.5" in answer
     assert "**Sources**" in answer and "[ds1]" in answer and "df['pl_orbper'].median()" in answer
     assert [s["kind"] for s in out["sources"]] == ["query", "analysis"]
-    assert "TOP 5000" in mock_archive[0]  # row cap was injected
+    assert "TOP 20000" in mock_archive[0]  # row cap was injected
     # the analysis tool really computed the median of the fake data
     tool_msgs = [m for m in out["messages"] if m.type == "tool"]
     assert "187.5" in tool_msgs[1].content
@@ -110,4 +110,12 @@ def test_validate_rejects_non_select(bad):
 
 def test_validate_keeps_existing_top_and_handles_distinct():
     assert validate_adql("SELECT TOP 10 pl_name FROM pscomppars") == "SELECT TOP 10 pl_name FROM pscomppars"
-    assert validate_adql("select distinct hostname from pscomppars").lower().startswith("select distinct top 5000")
+    assert validate_adql("select distinct hostname from pscomppars").lower().startswith("select distinct top 20000")
+
+
+def test_truncation_is_flagged(monkeypatch):
+    monkeypatch.setattr(archive, "_fetch_csv", lambda q: "x\n1\n2\n")
+    _, _, prov = archive.run_adql("select top 2 x from pscomppars")
+    assert prov["truncated"] is True
+    _, _, prov = archive.run_adql("select top 10 x from pscomppars")
+    assert prov["truncated"] is False
