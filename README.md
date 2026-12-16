@@ -76,10 +76,11 @@ Example questions:
 
 | Metric | Result |
 |---|---|
-| Accuracy (8 questions) | _fill in after running_ |
-| Avg tool calls / question | _fill in_ |
-| Avg latency | _fill in_ |
+| Accuracy (8 questions) | 6/8 (75%) |
+| Avg tool calls / question | 1.5 |
+| Avg latency | 9.8 s |
 
+Misses: "In which year were the most exoplanets discovered?" and "How many host stars have more than 5 known planets?". Both need grouping and ranking, which is the next thing to improve.
 ## Limitations and next steps
 
 - `analyze_dataset` runs model-written pandas code with a restricted namespace and a blocklist. That's fine for a local demo but **not a real sandbox**; production would use a container or a restricted-execution service.
