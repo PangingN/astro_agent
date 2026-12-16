@@ -1,0 +1,6 @@
+.env
+__pycache__/
+.pytest_cache/
+outputs/*.png
+evals/results.json
+.venv/

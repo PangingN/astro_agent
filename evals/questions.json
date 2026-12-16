@@ -1,0 +1,18 @@
+[
+  {"question": "How many confirmed planets were discovered using the transit method?",
+   "truth_adql": "select count(*) as v from pscomppars where discoverymethod = 'Transit'", "tolerance": 0},
+  {"question": "How many planets were discovered by microlensing?",
+   "truth_adql": "select count(*) as v from pscomppars where discoverymethod = 'Microlensing'", "tolerance": 0},
+  {"question": "How many planets has TESS discovered?",
+   "truth_adql": "select count(*) as v from pscomppars where disc_facility like '%TESS%'", "tolerance": 0},
+  {"question": "In which year were the most exoplanets discovered?",
+   "truth_adql": "select top 1 disc_year as v, count(*) as n from pscomppars group by disc_year order by n desc", "tolerance": 0},
+  {"question": "How many planets have a radius smaller than 1.5 Earth radii?",
+   "truth_adql": "select count(*) as v from pscomppars where pl_rade < 1.5", "tolerance": 0},
+  {"question": "How many host stars have more than 5 known planets?",
+   "truth_adql": "select count(distinct hostname) as v from pscomppars where sy_pnum > 5", "tolerance": 0},
+  {"question": "What is the average equilibrium temperature, in kelvin, of planets discovered in 2020?",
+   "truth_adql": "select avg(pl_eqt) as v from pscomppars where disc_year = 2020", "tolerance": 0.01},
+  {"question": "What is the largest planet mass in the archive, in Earth masses?",
+   "truth_adql": "select max(pl_bmasse) as v from pscomppars", "tolerance": 0.01}
+]
